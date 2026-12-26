@@ -255,8 +255,8 @@ Repository configuration it reads:
 | Name | Kind | Required | Purpose |
 | --- | --- | --- | --- |
 | `TAURI_SIGNING_PRIVATE_KEY` (+ `_PASSWORD`) | secret | yes | signs updater artifacts |
-| `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGNING_IDENTITY`, `APPLE_TEAM_ID` | secret | for macOS | Developer ID signing |
-| `APPLE_ID` + `APPLE_PASSWORD`, **or** `APPLE_API_ISSUER` + `APPLE_API_KEY` + `APPLE_API_KEY_PATH` | secret | for macOS | notarization credentials — set one pair |
+| `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGNING_IDENTITY`, `APPLE_TEAM_ID` | secret | optional | Developer ID signing; without it the app is signed ad hoc and macOS blocks the first launch until the user allows it |
+| `APPLE_ID` + `APPLE_PASSWORD`, **or** `APPLE_API_ISSUER` + `APPLE_API_KEY` + `APPLE_API_KEY_PATH` | secret | with the above | notarization credentials — set one pair |
 | `WINDOWS_CERTIFICATE`, `WINDOWS_CERTIFICATE_PASSWORD` | secret | optional | base64 `.pfx` for Authenticode; without it the Windows installer is unsigned and SmartScreen warns |
 
 Bundle targets are pinned to `app`, `dmg` and `nsis` — no `.msi`, which the updater cannot install from and
