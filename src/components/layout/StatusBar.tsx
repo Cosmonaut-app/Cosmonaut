@@ -1,4 +1,6 @@
 import { Box, Clock, Database, Gauge, Hash, Zap } from "lucide-react";
+import { useState } from "react";
+import { ThirdPartyNoticesDialog } from "@/components/dialogs/ThirdPartyNoticesDialog";
 import { useAppVersion } from "@/hooks/useAppVersion";
 import { useConnectionStore } from "@/stores/connectionStore";
 import { useQueryStore } from "@/stores/queryStore";
@@ -7,6 +9,7 @@ export function StatusBar() {
   const { connections, activeConnectionId } = useConnectionStore();
   const { tabs, activeTabId } = useQueryStore();
   const version = useAppVersion();
+  const [showLicenses, setShowLicenses] = useState(false);
 
   const activeConnection = connections.find((c) => c.id === activeConnectionId);
   const activeTab = tabs.find((t) => t.id === activeTabId);
@@ -22,6 +25,14 @@ export function StatusBar() {
           </div>
           <span className="font-medium text-foreground/70">Cosmonaut</span>
           {version && <span className="font-mono opacity-50">v{version}</span>}
+          <button
+            type="button"
+            className="rounded opacity-70 outline-none hover:text-foreground hover:opacity-100 focus-visible:ring-2 focus-visible:ring-ring/60"
+            onClick={() => setShowLicenses(true)}
+          >
+            Licenses
+          </button>
+          <ThirdPartyNoticesDialog open={showLicenses} onOpenChange={setShowLicenses} />
         </div>
         <span className="text-border">|</span>
         <div className="flex items-center gap-1.5">

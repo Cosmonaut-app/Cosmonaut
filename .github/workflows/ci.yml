@@ -71,6 +71,9 @@ jobs:
       - name: Build frontend
         run: npm run build
 
+      - name: Generate third-party notices
+        run: npm run notices
+
   rust:
     name: Rust checks
     runs-on: ubuntu-latest
