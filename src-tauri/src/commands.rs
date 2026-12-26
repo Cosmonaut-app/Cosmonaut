@@ -3,6 +3,7 @@ use chrono::{SecondsFormat, Utc};
 use futures::StreamExt;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Instant;
 use tauri::{AppHandle, Emitter, Manager, Runtime};
@@ -2189,6 +2190,7 @@ pub async fn import_from_file<R: Runtime>(
         request_charge: total_ru,
         duration_ms: start.elapsed().as_millis(),
         aborted,
+        backup_path: None,
     })
 }
 
@@ -2412,7 +2414,49 @@ pub async fn apply_container_indexing_policy<R: Runtime>(
     })
 }
 
+/// Where a container's documents are kept while it is recreated.
+///
+/// This is the app's data directory rather than the system's temporary one: once
+/// the container is deleted this file is the only copy, and the system may clear
+/// temporary files at any time.
+fn recreate_backup_path<R: Runtime>(app: &AppHandle<R>, container: &str) -> CmdResult<PathBuf> {
+    let failed = |e: String| AppError::Store(format!("Failed to prepare the backup folder: {e}"));
+    let directory = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| failed(e.to_string()))?
+        .join("backups");
+    std::fs::create_dir_all(&directory).map_err(|e| failed(e.to_string()))?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&directory, std::fs::Permissions::from_mode(0o700))
+            .map_err(|e| failed(e.to_string()))?;
+    }
+
+    let name: String = container
+        .chars()
+        .map(|c| {
+            if c.is_alphanumeric() || "-_.".contains(c) {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    Ok(directory.join(format!(
+        "{}-{}-{}.json",
+        name,
+        Utc::now().format("%Y%m%d-%H%M%S"),
+        uuid::Uuid::new_v4()
+    )))
+}
+
 /// Recreate a container, optionally restoring data.
+///
+/// The backup is removed only when the container was never touched, or when every
+/// document in it was written back. In any other case it may be the last copy, so
+/// it stays and the result or the error says where it is.
 #[tauri::command]
 pub async fn recreate_container<R: Runtime>(
     app: AppHandle<R>,
@@ -2454,20 +2498,23 @@ pub async fn recreate_container<R: Runtime>(
     } else {
         None
     };
-    let temp_file_path = std::env::temp_dir().join(format!(
-        "cosmonaut-recreate-{}-{}.json",
-        request.container,
-        uuid::Uuid::new_v4()
-    ));
-    let temp_file_path_str = temp_file_path.to_string_lossy().to_string();
+    let backup_path = if request.restore_data {
+        Some(recreate_backup_path(&app, &request.container)?)
+    } else {
+        None
+    };
+    let mut backed_up_count = 0;
+    // Set before the delete is sent: a delete that reports an error, such as a
+    // timeout, may still have gone through.
+    let mut delete_attempted = false;
 
     let recreate_result: CmdResult<ImportResult> = async {
-        if request.restore_data {
+        if let Some(backup_path) = &backup_path {
             emit_container_progress(
                 &app,
                 "recreate_container",
                 "backup_started",
-                "Backing up container data to temporary file",
+                "Backing up container data",
                 ProgressTarget::new(&connection_id, &database, &container),
                 None,
                 None,
@@ -2478,10 +2525,18 @@ pub async fn recreate_container<R: Runtime>(
                     connection_id: connection_id.clone(),
                     database: database.clone(),
                     container: container.clone(),
-                    file_path: temp_file_path_str.clone(),
+                    file_path: backup_path.to_string_lossy().to_string(),
                 },
             )
             .await?;
+            // The container is deleted next, so the backup has to be on the disk
+            // itself and not only in the system's cache.
+            std::fs::OpenOptions::new()
+                .write(true)
+                .open(backup_path)
+                .and_then(|file| file.sync_all())
+                .map_err(|e| AppError::Store(format!("Failed to save the backup: {e}")))?;
+            backed_up_count = export_result.document_count;
             emit_container_progress(
                 &app,
                 "recreate_container",
@@ -2505,6 +2560,7 @@ pub async fn recreate_container<R: Runtime>(
             None,
             None,
         );
+        delete_attempted = true;
         api.delete_container(&profile, &request.database, &request.container)
             .await?;
 
@@ -2530,7 +2586,7 @@ pub async fn recreate_container<R: Runtime>(
         )
         .await?;
 
-        if request.restore_data {
+        if let Some(backup_path) = &backup_path {
             emit_container_progress(
                 &app,
                 "recreate_container",
@@ -2546,7 +2602,7 @@ pub async fn recreate_container<R: Runtime>(
                     connection_id: connection_id.clone(),
                     database: database.clone(),
                     container: container.clone(),
-                    file_path: temp_file_path_str.clone(),
+                    file_path: backup_path.to_string_lossy().to_string(),
                     partition_key_path: partition_key_paths
                         .first()
                         .cloned()
@@ -2581,16 +2637,38 @@ pub async fn recreate_container<R: Runtime>(
                 request_charge: 0.0,
                 duration_ms: 0,
                 aborted: false,
+                backup_path: None,
             })
         }
     }
     .await;
 
-    if request.restore_data {
-        let _ = std::fs::remove_file(&temp_file_path);
+    let Some(backup_path) = backup_path else {
+        return recreate_result;
+    };
+    let fully_restored = matches!(
+        &recreate_result,
+        Ok(result) if !result.aborted
+            && result.failed_count == 0
+            && result.imported_count == backed_up_count
+    );
+    if fully_restored || !delete_attempted {
+        let _ = std::fs::remove_file(&backup_path);
+        return recreate_result;
     }
 
-    recreate_result
+    let location = backup_path.to_string_lossy().to_string();
+    match recreate_result {
+        Ok(result) => Ok(ImportResult {
+            backup_path: Some(location),
+            ..result
+        }),
+        Err(err) => Err(err.with_note(&format!(
+            "The container may be missing or incomplete. Its {backed_up_count} documents are \
+             backed up in {location}. Create the container if it is missing, then use Import \
+             Documents to restore them."
+        ))),
+    }
 }
 
 /// Duplicate a container, optionally copying data into the duplicate.
@@ -2759,6 +2837,7 @@ pub async fn duplicate_container<R: Runtime>(
                 request_charge: 0.0,
                 duration_ms: 0,
                 aborted: false,
+                backup_path: None,
             })
         }
     }
@@ -3794,6 +3873,7 @@ mod tests {
             request_charge: 250.5,
             duration_ms: 5000,
             aborted: false,
+            backup_path: None,
         };
 
         assert_eq!(result.imported_count, 100);
@@ -3814,6 +3894,7 @@ mod tests {
             request_charge: 200.0,
             duration_ms: 4500,
             aborted: false,
+            backup_path: None,
         };
 
         assert_eq!(result.imported_count, 95);
@@ -3887,6 +3968,7 @@ mod tests {
             request_charge: 100.5,
             duration_ms: 2000,
             aborted: false,
+            backup_path: None,
         };
 
         let serialized = serde_json::to_string(&result).unwrap();
@@ -6884,6 +6966,113 @@ mod tests {
         let create_at = ops.iter().position(|o| o == "create_container").unwrap();
         assert!(delete_at < create_at);
         assert_eq!(api.call_count("upsert_document"), 1);
+        let _ = std::fs::remove_dir_all(app.path().app_data_dir().expect("data dir"));
+    }
+
+    /// Runs a recreate that restores two documents, and lists the backups left behind.
+    async fn recreate_two_documents(
+        configure: impl FnOnce(FakeCosmosApi) -> FakeCosmosApi,
+    ) -> (CmdResult<ImportResult>, Vec<PathBuf>, FakeCosmosApi) {
+        let (app, api) = app_with(configure(
+            FakeCosmosApi::new()
+                .with_container_json(container_json("items", &["/tenantId"]))
+                .with_documents(vec![
+                    json!({ "id": "a", "tenantId": "t1" }),
+                    json!({ "id": "b", "tenantId": "t1" }),
+                ]),
+        ));
+        let data_dir = app.path().app_data_dir().expect("data dir");
+
+        let result = recreate_container(
+            app.handle().clone(),
+            RecreateContainerRequest {
+                connection_id: "conn-1".to_string(),
+                database: "orders".to_string(),
+                container: "items".to_string(),
+                restore_data: true,
+            },
+        )
+        .await;
+
+        let backups: Vec<PathBuf> = std::fs::read_dir(data_dir.join("backups"))
+            .expect("backup folder")
+            .map(|entry| entry.expect("entry").path())
+            .collect();
+        if backups.is_empty() {
+            let _ = std::fs::remove_dir_all(&data_dir);
+        }
+        (result, backups, api)
+    }
+
+    /// Asserts that a backup holds both documents, then removes the test's data.
+    fn assert_backup_is_complete(backup: &std::path::Path) {
+        let content = std::fs::read_to_string(backup).expect("backup should be readable");
+        let saved: serde_json::Value = serde_json::from_str(&content).expect("valid JSON");
+        assert_eq!(saved["documents"].as_array().map(Vec::len), Some(2));
+        let _ = std::fs::remove_dir_all(backup.parent().unwrap().parent().unwrap());
+    }
+
+    #[tokio::test]
+    async fn recreate_container_removes_the_backup_once_everything_is_restored() {
+        let (result, backups, _) = recreate_two_documents(|api| api).await;
+
+        let result = result.expect("recreate should succeed");
+        assert_eq!(result.imported_count, 2);
+        assert_eq!(result.backup_path, None);
+        assert!(backups.is_empty());
+    }
+
+    #[tokio::test]
+    async fn recreate_container_keeps_the_backup_when_a_document_is_not_restored() {
+        let (result, backups, _) = recreate_two_documents(|api| {
+            api.with_upsert_error_for("b", AppError::Cosmos("429: Too many requests".to_string()))
+        })
+        .await;
+
+        let result = result.expect("a partial restore still reports its counts");
+        assert_eq!((result.imported_count, result.failed_count), (1, 1));
+        assert_eq!(backups.len(), 1);
+        assert_eq!(result.backup_path.as_deref(), backups[0].to_str());
+        assert_backup_is_complete(&backups[0]);
+    }
+
+    #[tokio::test]
+    async fn recreate_container_keeps_the_backup_when_the_container_cannot_be_created() {
+        let (result, backups, _) = recreate_two_documents(|api| {
+            api.with_create_container_result(Err(AppError::Cosmos("503".to_string())))
+        })
+        .await;
+
+        let message = result.expect_err("create failed").to_string();
+        assert_eq!(backups.len(), 1);
+        assert!(message.contains(backups[0].to_str().unwrap()), "{message}");
+        assert_backup_is_complete(&backups[0]);
+    }
+
+    #[tokio::test]
+    async fn recreate_container_keeps_the_backup_when_the_delete_reports_an_error() {
+        let (result, backups, api) = recreate_two_documents(|api| {
+            api.with_delete_container_result(Err(AppError::Connection("timed out".to_string())))
+        })
+        .await;
+
+        let message = result.expect_err("delete failed").to_string();
+        assert!(message.starts_with("Connection error: timed out"));
+        assert_eq!(api.call_count("create_container"), 0);
+        assert_eq!(backups.len(), 1);
+        assert_backup_is_complete(&backups[0]);
+    }
+
+    #[tokio::test]
+    async fn recreate_container_leaves_the_container_alone_when_the_backup_fails() {
+        let (result, backups, api) = recreate_two_documents(|api| {
+            api.with_query_error(AppError::Cosmos("query failed".to_string()))
+        })
+        .await;
+
+        assert!(result.is_err());
+        assert_eq!(api.call_count("delete_container"), 0);
+        assert!(backups.is_empty(), "a half-written backup is of no use");
     }
 
     #[tokio::test]

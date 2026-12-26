@@ -333,6 +333,10 @@ pub struct ImportResult {
     /// what was written before the stop, not the whole input.
     #[serde(default)]
     pub aborted: bool,
+    /// Where the documents were backed up, when recreating a container could not
+    /// put all of them back. The file has the format `import_from_file` reads.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub backup_path: Option<String>,
 }
 
 /// How a container interprets spatial data in its indexes.
@@ -1137,6 +1141,7 @@ mod tests {
             request_charge: 250.5,
             duration_ms: 5000,
             aborted: false,
+            backup_path: None,
         };
 
         let serialized = serde_json::to_string(&result).unwrap();
@@ -1358,6 +1363,7 @@ mod tests {
                 request_charge: 0.0,
                 duration_ms: 0,
                 aborted: false,
+                backup_path: None,
             }
         );
         let _ = format!(

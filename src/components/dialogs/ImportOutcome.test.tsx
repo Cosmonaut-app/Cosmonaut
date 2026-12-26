@@ -23,6 +23,15 @@ describe("ImportOutcome", () => {
     expect(screen.queryByText("Likely causes")).not.toBeInTheDocument();
   });
 
+  it("says where the backup is when a recreate could not restore everything", () => {
+    render(
+      <ImportOutcome
+        result={result({ failed_count: 1, backup_path: "/data/backups/items.json" })}
+      />,
+    );
+    expect(screen.getByText("/data/backups/items.json")).toBeInTheDocument();
+  });
+
   it("shows RU cost and duration", () => {
     render(<ImportOutcome result={result()} />);
     expect(screen.getByText(/25\.50 RU/)).toBeInTheDocument();
