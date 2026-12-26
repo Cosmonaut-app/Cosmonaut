@@ -1,0 +1,68 @@
+name: Bug report
+description: Something does not work as it should
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Issues are public.** Do not paste account keys, connection strings, access tokens or document data, and check screenshots and error messages for them. Replace account names and endpoints with placeholders. If you have already posted a key, rotate it.
+
+        Report security vulnerabilities [privately](https://github.com/Cosmonaut-app/Cosmonaut/security/advisories/new), not here.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: Include what you expected instead, and the exact error message with any sensitive values removed.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: If a query is involved, include it with made-up values.
+      placeholder: |
+        1. Connect with ...
+        2. Open ...
+        3. Run ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Cosmonaut version
+      description: Shown in the status bar at the bottom of the window. Give the commit if you built from source.
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - macOS (Apple silicon)
+        - macOS (Intel)
+        - Windows
+        - Other (built from source)
+    validations:
+      required: true
+  - type: input
+    id: os-version
+    attributes:
+      label: Operating system version
+  - type: dropdown
+    id: auth
+    attributes:
+      label: Connection type
+      options:
+        - Account key
+        - Microsoft Entra ID
+        - Local emulator
+        - Not related to a connection
+    validations:
+      required: true
+  - type: checkboxes
+    id: redacted
+    attributes:
+      label: Before you submit
+      options:
+        - label: This report contains no keys, connection strings, tokens or document data.
+          required: true

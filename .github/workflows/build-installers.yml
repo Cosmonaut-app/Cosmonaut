@@ -1,0 +1,108 @@
+name: Build installers
+
+# Produces the same macOS and Windows installers the release job does, but uploads them as
+# workflow artifacts instead of publishing a release. Use it to check that a packaging change
+# actually bundles before cutting a tag, and to hand a build to someone without one.
+#
+# Signing and notarization are deliberately left out: these builds are throwaway, and macOS
+# will quarantine them (right-click → Open, or `xattr -dr com.apple.quarantine`).
+
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: "Which installers to build"
+        type: choice
+        default: all
+        options: [all, macos, windows]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-installers-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # The matrix is built here rather than filtered with a job-level `if`, because the matrix
+  # context is not available in one.
+  matrix:
+    name: Select targets
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      include: ${{ steps.select.outputs.include }}
+
+    steps:
+      - name: Select targets
+        id: select
+        shell: bash
+        env:
+          PLATFORM: ${{ inputs.platform }}
+        run: |
+          set -euo pipefail
+          node -e '
+            const platform = process.env.PLATFORM;
+            const all = [
+              { label: "macOS (Apple silicon)", platform: "macos", os: "macos-latest", target: "aarch64-apple-darwin" },
+              { label: "macOS (Intel)", platform: "macos", os: "macos-latest", target: "x86_64-apple-darwin" },
+              { label: "Windows", platform: "windows", os: "windows-latest", target: "x86_64-pc-windows-msvc" },
+            ];
+            const include = platform === "all" ? all : all.filter((t) => t.platform === platform);
+            require("node:fs").appendFileSync(process.env.GITHUB_OUTPUT, `include=${JSON.stringify(include)}\n`);
+          '
+
+  build:
+    name: ${{ matrix.label }}
+    needs: matrix
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.matrix.outputs.include) }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install Rust toolchain
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          rustup target add ${{ matrix.target }}
+
+      - name: Cache Rust dependencies
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          workspaces: src-tauri -> target
+          key: installers-${{ matrix.target }}
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build installers
+        uses: tauri-apps/tauri-action@84b9d35b5fc46c1e45415bdb6144030364f7ebc5 # v0
+        with:
+          # No tagName: tauri-action builds and reports the artifact paths without touching releases.
+          includeDebug: false
+          # The overlay turns off updater artifacts: signing them needs the release private key,
+          # and without it the bundler stops after producing the installers.
+          args: --target ${{ matrix.target }} --config .github/tauri.unsigned-build.conf.json
+
+      - name: Upload installers
+        uses: actions/upload-artifact@v7
+        with:
+          name: cosmonaut-${{ matrix.target }}
+          path: |
+            src-tauri/target/${{ matrix.target }}/release/bundle/dmg/*.dmg
+            src-tauri/target/${{ matrix.target }}/release/bundle/nsis/*-setup.exe
+          if-no-files-found: error
+          retention-days: 14

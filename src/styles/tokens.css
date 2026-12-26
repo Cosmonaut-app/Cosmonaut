@@ -1,0 +1,165 @@
+/* Design tokens. Mac-first; other platforms inherit everything except the
+   window materials, which have no equivalent outside macOS. */
+
+@theme inline {
+  --radius-control-sm: 5px;
+  --radius-control: 6px;
+  --radius-popover: 10px;
+  --radius-sheet: 12px;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-cosmic-teal: var(--cosmic-teal);
+  --color-cosmic-cyan: var(--cosmic-cyan);
+  --color-cosmic-violet: var(--cosmic-violet);
+  --color-cosmic-fuchsia: var(--cosmic-fuchsia);
+  --color-cosmic-success: var(--cosmic-success);
+  --color-cosmic-warning: var(--cosmic-warning);
+}
+
+:root {
+  /* Control heights. macOS regular controls are 28px; small are 20px. */
+  --h-control-sm: 20px;
+  --h-control: 28px;
+  --h-control-lg: 32px;
+
+  /* Toolbar must be tall enough for the traffic lights to sit centred. */
+  --h-toolbar: 38px;
+  --traffic-light-inset: 80px;
+
+  /* AccentColor follows System Settings → Appearance → accent colour.
+     The fallback is the previous hardcoded brand blue. */
+  --primary: AccentColor;
+  --primary-foreground: AccentColorText;
+  --ring: AccentColor;
+
+  /* Surfaces are layered rather than all white: cards, popovers and the editor
+     sit at #fff on a faintly grey window, which is what makes a border-only
+     card read as raised. Every card in the app is drawn with a translucent
+     fill (`bg-card/40` and friends), and against a white window those fills
+     resolved to white — the panels were invisible outlines. */
+  --background: #f4f4f6;
+  --foreground: #1d1d1f;
+  --card: #ffffff;
+  --card-foreground: #1d1d1f;
+  --popover: #ffffff;
+  --popover-foreground: #1d1d1f;
+  --secondary: #e9e9ee;
+  --secondary-foreground: #1d1d1f;
+  --muted: #e9e9ee;
+  /* 5.9:1 on the window, 6.6:1 on a card. #6e6e73 cleared 4.5:1 on white but
+     not on the tinted surfaces the app actually puts secondary text on. */
+  --muted-foreground: #5c5c63;
+  --accent: color-mix(in srgb, AccentColor 12%, transparent);
+  --accent-foreground: #1d1d1f;
+  /* The macOS system red for light appearance. #ff3b30 is the dark-mode value
+     and lands at 3.1:1 on white, which is under the floor for the small text
+     destructive actions are labelled with. */
+  --destructive: #d70015;
+  --border: rgba(0, 0, 0, 0.14);
+  --input: rgba(0, 0, 0, 0.2);
+
+  --sidebar: rgba(236, 236, 241, 0.82);
+  --sidebar-foreground: #1d1d1f;
+  --sidebar-accent: color-mix(in srgb, AccentColor 14%, transparent);
+  --sidebar-accent-foreground: #1d1d1f;
+  --sidebar-border: rgba(0, 0, 0, 0.1);
+
+  /* Brand palette. Data surfaces only — see the brand boundary test.
+     Light and dark carry different lightnesses of the same hues: these are
+     stroke and small-label colours, so each set is pitched to clear 4.5:1 on
+     its own background rather than being one palette used on both. */
+  --cosmic-teal: oklch(0.55 0.12 175);
+  --cosmic-cyan: oklch(0.53 0.13 230);
+  --cosmic-violet: oklch(0.48 0.2 290);
+  --cosmic-fuchsia: oklch(0.53 0.19 350);
+  --cosmic-success: oklch(0.55 0.14 155);
+  --cosmic-warning: oklch(0.58 0.13 65);
+
+  --chart-1: var(--cosmic-cyan);
+  --chart-2: var(--cosmic-violet);
+  --chart-3: var(--cosmic-success);
+  --chart-4: var(--cosmic-warning);
+  --chart-5: var(--cosmic-fuchsia);
+}
+
+@supports not (color: AccentColor) {
+  :root {
+    --primary: #49a8f4;
+    --primary-foreground: #ffffff;
+    --ring: #49a8f4;
+    --accent: color-mix(in srgb, #49a8f4 12%, transparent);
+    --sidebar-accent: color-mix(in srgb, #49a8f4 14%, transparent);
+  }
+}
+
+.dark {
+  --background: #1e1e1e;
+  --foreground: #ececec;
+  --card: #252525;
+  --card-foreground: #ececec;
+  --popover: #2d2d2d;
+  --popover-foreground: #ececec;
+  --secondary: #2d2d2d;
+  --secondary-foreground: #ececec;
+  --muted: #2d2d2d;
+  --muted-foreground: #98989d;
+  --accent: color-mix(in srgb, AccentColor 22%, transparent);
+  --accent-foreground: #ececec;
+  --destructive: #ff453a;
+  --border: rgba(255, 255, 255, 0.11);
+  --input: rgba(255, 255, 255, 0.14);
+
+  --sidebar: rgba(40, 40, 40, 0.6);
+  --sidebar-foreground: #d1d1d6;
+  --sidebar-accent: color-mix(in srgb, AccentColor 26%, transparent);
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: rgba(255, 255, 255, 0.07);
+
+  --cosmic-teal: #4de4b1;
+  --cosmic-cyan: #29c5ff;
+  --cosmic-violet: #7b8cff;
+  --cosmic-fuchsia: #f2748a;
+  --cosmic-success: #54d597;
+  --cosmic-warning: #f3b14d;
+}
+
+@supports not (color: AccentColor) {
+  .dark {
+    --accent: color-mix(in srgb, #49a8f4 22%, transparent);
+    --sidebar-accent: color-mix(in srgb, #49a8f4 26%, transparent);
+  }
+}
+
+/* Vibrancy only exists on macOS. Everywhere else the sidebar is solid, so it
+   does not read as a translucency bug. */
+[data-platform="windows"],
+[data-platform="linux"] {
+  --sidebar: var(--secondary);
+}

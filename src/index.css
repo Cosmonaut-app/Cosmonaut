@@ -1,0 +1,200 @@
+@import "tailwindcss";
+@import "shadcn/tailwind.css";
+@import "./styles/tokens.css";
+
+@custom-variant dark (&:is(.dark *));
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-size: 13px;
+    line-height: 1.4;
+    overflow: hidden;
+    user-select: none;
+    -webkit-font-smoothing: antialiased;
+  }
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: inherit;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+  code,
+  kbd,
+  pre,
+  .font-mono {
+    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-feature-settings: "zero";
+  }
+  html,
+  body,
+  #root {
+    height: 100%;
+    margin: 0;
+    padding: 0;
+  }
+  ::selection {
+    background: color-mix(in srgb, AccentColor 40%, transparent);
+  }
+  :focus-visible {
+    outline-offset: 1px;
+  }
+}
+
+/* macOS overlay scrollbars: no track, thumb only, hidden until hover. */
+[data-platform="macos"] ::-webkit-scrollbar {
+  width: 9px;
+  height: 9px;
+}
+[data-platform="macos"] ::-webkit-scrollbar-track {
+  background: transparent;
+}
+[data-platform="macos"] ::-webkit-scrollbar-thumb {
+  background: transparent;
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+[data-platform="macos"] :hover::-webkit-scrollbar-thumb {
+  background: rgba(128, 128, 128, 0.5);
+  background-clip: content-box;
+}
+
+/* Utility: cosmic brand gradient */
+.bg-cosmic-gradient {
+  background-image: linear-gradient(
+    135deg,
+    var(--cosmic-teal) 0%,
+    var(--cosmic-cyan) 45%,
+    var(--cosmic-violet) 100%
+  );
+}
+/* Follows the palette rather than hardcoding the dark-mode colours: those three
+   were picked against #1e1e1e and washed out to near-invisible on a light
+   window. */
+.text-cosmic-gradient {
+  background-image: linear-gradient(
+    135deg,
+    var(--cosmic-teal) 0%,
+    var(--cosmic-cyan) 60%,
+    var(--cosmic-violet) 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Subtle pulse for active connection dot */
+@keyframes cosmonaut-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 oklch(0.78 0.18 155 / 0.55);
+  }
+  50% {
+    box-shadow: 0 0 0 5px oklch(0.78 0.18 155 / 0);
+  }
+}
+.animate-pulse-dot {
+  animation: cosmonaut-pulse 2.4s ease-in-out infinite;
+}
+
+/* macOS: let the NSVisualEffectView vibrancy material (applied natively behind
+   the webview, see src-tauri/src/window.rs) show through. `body` and the
+   AppLayout root both paint an opaque `--background` in @layer base, which
+   would otherwise cover the material completely — the translucent sidebar,
+   toolbar and status bar would composite against opaque grey instead of the
+   material. Punching a transparent hole through body and the app root (but
+   not MainPanel, which stays opaque) lets only the chrome read as translucent.
+   This must be a plain descendant rule for the same reason as the scrollbar
+   rules above: data-platform lives on <html>, not on these elements. */
+[data-platform="macos"] body,
+[data-platform="macos"] [data-app-root] {
+  background: transparent;
+}
+
+/* macOS: inset the toolbar past the floating traffic lights. data-platform
+   lives on <html>, so this must be a plain descendant rule, not a Tailwind
+   data-[platform=macos]: variant (which only reads attributes on the same element).
+   The :not() guards against [attr] selectors matching data-tauri-drag-region="false"
+   opt-outs on interactive children nested inside the toolbar. */
+[data-platform="macos"] [data-tauri-drag-region]:not([data-tauri-drag-region="false"]) {
+  padding-left: var(--traffic-light-inset);
+}
+
+/* AI Query: the assistant at work. A light band sweeps across the status text
+   while the dots bounce, so a slow model reads as busy rather than stuck. */
+.ai-thinking {
+  background-image: linear-gradient(
+    100deg,
+    var(--muted-foreground) 0%,
+    var(--muted-foreground) 35%,
+    var(--cosmic-violet) 50%,
+    var(--muted-foreground) 65%,
+    var(--muted-foreground) 100%
+  );
+  background-size: 250% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: ai-shimmer 1.8s linear infinite;
+}
+@keyframes ai-shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -150% 0;
+  }
+}
+.ai-dots > span {
+  width: 4px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--cosmic-violet);
+  animation: ai-dot 1.2s ease-in-out infinite;
+}
+.ai-dots > span:nth-child(2) {
+  animation-delay: 0.15s;
+}
+.ai-dots > span:nth-child(3) {
+  animation-delay: 0.3s;
+}
+@keyframes ai-dot {
+  0%,
+  60%,
+  100% {
+    opacity: 0.3;
+    transform: translateY(0);
+  }
+  30% {
+    opacity: 1;
+    transform: translateY(-3px);
+  }
+}
+/* The reply arrives rather than appears: it answers the Generate click. */
+.ai-reply {
+  animation: ai-reply-in 0.28s ease-out;
+}
+@keyframes ai-reply-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ai-thinking,
+  .ai-dots > span,
+  .ai-reply {
+    animation: none;
+  }
+  .ai-thinking {
+    color: var(--muted-foreground);
+    background: none;
+  }
+}

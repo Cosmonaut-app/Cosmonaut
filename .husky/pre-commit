@@ -1,0 +1,11 @@
+# Fast checks only — the full CI set runs on pre-push.
+# Mirrors the "Lint and format" (frontend) and "Check formatting" (rust) CI steps.
+# Skip with: git commit --no-verify
+
+set -e
+
+echo "→ biome check"
+npm run check
+
+echo "→ cargo fmt"
+cargo fmt --all --manifest-path src-tauri/Cargo.toml -- --check

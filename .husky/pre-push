@@ -1,0 +1,25 @@
+# Every gating step the CI pipeline runs, in the same order, with the same flags.
+# Keep in sync with .github/workflows/ci.yml.
+# Skip with: git push --no-verify
+
+set -e
+
+echo "→ [1/6] biome check"
+npm run check
+
+echo "→ [2/6] frontend tests"
+npm run test:coverage
+
+echo "→ [3/6] frontend build"
+npm run build
+
+echo "→ [4/6] cargo fmt"
+cargo fmt --all --manifest-path src-tauri/Cargo.toml -- --check
+
+echo "→ [5/6] cargo clippy"
+cargo clippy --manifest-path src-tauri/Cargo.toml --locked --all-targets --all-features -- -D warnings
+
+echo "→ [6/6] cargo test"
+cargo test --manifest-path src-tauri/Cargo.toml --locked --all-features
+
+echo "✓ all CI checks passed"
