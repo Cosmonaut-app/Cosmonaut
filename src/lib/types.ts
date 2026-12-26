@@ -241,8 +241,7 @@ export interface CreateDatabaseRequest {
 }
 
 export type ThroughputConfig =
-  | { type: "manual"; rus: number }
-  | { type: "autoscale"; max_rus: number };
+  { type: "manual"; rus: number } | { type: "autoscale"; max_rus: number };
 
 export interface ContainerConfigurationReview {
   id: string;

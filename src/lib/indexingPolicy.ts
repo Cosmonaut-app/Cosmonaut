@@ -14,8 +14,7 @@ export type IndexingMode = "consistent" | "lazy" | "none";
 const INDEXING_MODES: IndexingMode[] = ["consistent", "lazy", "none"];
 
 export type IndexingPolicyCheck =
-  | { ok: true; policy: Record<string, unknown> }
-  | { ok: false; error: string };
+  { ok: true; policy: Record<string, unknown> } | { ok: false; error: string };
 
 /** Renders a policy for the editor, stable enough to diff against by string. */
 export function formatIndexingPolicy(policy: unknown): string {
