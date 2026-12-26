@@ -39,6 +39,19 @@ export function ImportOutcome({ result }: { result: ImportResult }) {
         {result.request_charge.toFixed(2)} RU • {formatDuration(result.duration_ms)}
       </div>
 
+      {result.backup_path && (
+        <div className="mt-2 rounded-md bg-orange-500/10 p-2 text-xs">
+          <div className="mb-1 font-medium">
+            Not every document was restored. The backup is kept.
+          </div>
+          <div className="select-text break-all font-mono">{result.backup_path}</div>
+          <div className="mt-1 text-muted-foreground">
+            Fix the cause, then use Import Documents with this file. Delete it when you no longer
+            need it.
+          </div>
+        </div>
+      )}
+
       {explanations.length > 0 && (
         <div className="mt-2 rounded-md bg-destructive/10 p-2 text-xs text-destructive">
           <div className="font-medium mb-1">Likely causes</div>

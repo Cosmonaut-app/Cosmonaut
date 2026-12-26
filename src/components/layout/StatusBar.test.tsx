@@ -1,5 +1,6 @@
 import { render, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it } from "vitest";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   makeConnection,
   makeResult,
@@ -16,6 +17,19 @@ describe("StatusBar", () => {
   it("renders with no connection or tab", () => {
     const { container } = render(<StatusBar />);
     expect(container.firstChild).not.toBeNull();
+  });
+
+  it("opens the third-party licenses", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("THIRD-PARTY NOTICES")),
+    );
+    render(<StatusBar />);
+
+    await userEvent.click(screen.getByRole("button", { name: "Licenses" }));
+
+    expect(await screen.findByText("THIRD-PARTY NOTICES")).toBeInTheDocument();
+    vi.unstubAllGlobals();
   });
 
   it("names the active connection", () => {

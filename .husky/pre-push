@@ -12,6 +12,7 @@ npm run test:coverage
 
 echo "→ [3/6] frontend build"
 npm run build
+npm run notices
 
 echo "→ [4/6] cargo fmt"
 cargo fmt --all --manifest-path src-tauri/Cargo.toml -- --check

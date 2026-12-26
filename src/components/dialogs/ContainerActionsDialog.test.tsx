@@ -87,6 +87,39 @@ describe("ContainerActionsDialog", () => {
     expect(screen.queryByText("Import Documents")).not.toBeInTheDocument();
   });
 
+  describe("recreate", () => {
+    async function recreate(outcome: unknown) {
+      routeInvoke({ recreate_container: outcome });
+      renderDialog();
+      await userEvent.click(screen.getByText("Recreate Container"));
+      await userEvent.click(screen.getByRole("button", { name: "Recreate Container" }));
+    }
+
+    it("reports success only when everything was restored", async () => {
+      await recreate(importResult);
+
+      await waitFor(() => expect(toastSuccess).toHaveBeenCalled());
+      expect(toastWarning).not.toHaveBeenCalled();
+    });
+
+    it("warns and shows the backup when documents were not restored", async () => {
+      await recreate({ ...importResult, failed_count: 2, backup_path: "/data/backups/items.json" });
+
+      expect(await screen.findByText("/data/backups/items.json")).toBeInTheDocument();
+      expect(toastWarning).toHaveBeenCalled();
+      expect(toastSuccess).not.toHaveBeenCalled();
+    });
+
+    it("keeps a failure on screen, without a retry that would replace it", async () => {
+      await recreate(() => {
+        throw new Error("backed up in /data/backups/items.json");
+      });
+
+      expect(await screen.findByRole("alert")).toHaveTextContent("/data/backups/items.json");
+      expect(screen.queryByRole("button", { name: "Recreate Container" })).toBeNull();
+    });
+  });
+
   describe("export", () => {
     it("asks for a destination before doing any work", async () => {
       renderDialog();

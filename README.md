@@ -171,6 +171,10 @@ Connections, saved queries and AI settings are JSON files in the app's data dire
 the Azure OpenAI API key are stored there in plain text**, protected only by your user account's file
 permissions. Use Entra ID to avoid storing a key. See [SECURITY.md](SECURITY.md).
 
+Recreating a container with its data first saves the documents, unencrypted, to the `backups` folder in that
+directory. The file is deleted once every document is restored. If any is not, the app keeps the file and
+shows where it is; import it to restore the documents, then delete it yourself.
+
 ## Tech Stack
 
 - UI: React 19, Tailwind CSS (shadcn utilities), Monaco Editor
@@ -251,8 +255,8 @@ Repository configuration it reads:
 | Name | Kind | Required | Purpose |
 | --- | --- | --- | --- |
 | `TAURI_SIGNING_PRIVATE_KEY` (+ `_PASSWORD`) | secret | yes | signs updater artifacts |
-| `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGNING_IDENTITY`, `APPLE_TEAM_ID` | secret | for macOS | Developer ID signing |
-| `APPLE_ID` + `APPLE_PASSWORD`, **or** `APPLE_API_ISSUER` + `APPLE_API_KEY` + `APPLE_API_KEY_PATH` | secret | for macOS | notarization credentials — set one pair |
+| `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGNING_IDENTITY`, `APPLE_TEAM_ID` | secret | optional | Developer ID signing; without it the app is signed ad hoc and macOS blocks the first launch until the user allows it |
+| `APPLE_ID` + `APPLE_PASSWORD`, **or** `APPLE_API_ISSUER` + `APPLE_API_KEY` + `APPLE_API_KEY_PATH` | secret | with the above | notarization credentials — set one pair |
 | `WINDOWS_CERTIFICATE`, `WINDOWS_CERTIFICATE_PASSWORD` | secret | optional | base64 `.pfx` for Authenticode; without it the Windows installer is unsigned and SmartScreen warns |
 
 Bundle targets are pinned to `app`, `dmg` and `nsis` — no `.msi`, which the updater cannot install from and
@@ -371,6 +375,9 @@ security problems privately, as described in [SECURITY.md](SECURITY.md).
 Cosmonaut is licensed under the [Apache License 2.0](LICENSE). You can use, modify and redistribute it for
 any purpose, including commercially, under the terms of that license. There are no license keys, accounts
 or paid tiers.
+
+Packaged builds include the licenses of the third-party software they contain; select **Licenses** in the
+status bar to read them. `npm run notices` generates them from the lockfiles during `tauri build`.
 
 The license does not cover the Cosmonaut name and logo (section 6, Trademarks). If you distribute a
 modified version, give it a different name and logo.

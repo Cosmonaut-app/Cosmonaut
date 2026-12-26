@@ -142,18 +142,14 @@ jobs:
           "args=--config windows-signing.conf.json" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
           Write-Output "Signing with certificate $($cert.Thumbprint)"
 
-      - name: Build, sign and publish
-        uses: tauri-apps/tauri-action@84b9d35b5fc46c1e45415bdb6144030364f7ebc5 # v0
+      # Optional: without the certificate the app gets an ad-hoc signature (see tauri.conf.json) and
+      # macOS asks the user to allow it. The variables must then be absent, not empty: Tauri tries to
+      # import an empty APPLE_CERTIFICATE and fails the build.
+      # Notarization takes either an App Store Connect API key (APPLE_API_*) or an
+      # Apple ID with an app-specific password (APPLE_ID/APPLE_PASSWORD); set one pair.
+      - name: Configure Apple code signing
+        if: runner.os == 'macOS'
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-          # Updater artifacts are signed with the minisign key whose public half is in tauri.conf.json.
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-
-          # macOS code signing and notarization. Ignored on the Windows leg.
-          # Notarization takes either an App Store Connect API key (APPLE_API_*) or an
-          # Apple ID with an app-specific password (APPLE_ID/APPLE_PASSWORD); set one pair.
           APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
           APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
           APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
@@ -163,6 +159,26 @@ jobs:
           APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
           APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
           APPLE_API_KEY_PATH: ${{ secrets.APPLE_API_KEY_PATH }}
+        run: |
+          if [ -z "$APPLE_CERTIFICATE" ]; then
+            echo "::warning::No APPLE_CERTIFICATE secret; the app will not be notarized."
+            exit 0
+          fi
+          for name in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY APPLE_ID APPLE_PASSWORD \
+            APPLE_TEAM_ID APPLE_API_ISSUER APPLE_API_KEY APPLE_API_KEY_PATH; do
+            if [ -n "${!name}" ]; then
+              printf '%s<<COSMONAUT_EOF\n%s\nCOSMONAUT_EOF\n' "$name" "${!name}" >> "$GITHUB_ENV"
+            fi
+          done
+
+      - name: Build, sign and publish
+        uses: tauri-apps/tauri-action@84b9d35b5fc46c1e45415bdb6144030364f7ebc5 # v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+          # Updater artifacts are signed with the minisign key whose public half is in tauri.conf.json.
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           tagName: ${{ needs.verify.outputs.tag }}
           releaseName: Cosmonaut __VERSION__

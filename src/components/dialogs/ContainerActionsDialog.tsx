@@ -60,6 +60,9 @@ export function ContainerActionsDialog({
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [progress, setProgress] = useState<{ processed: number; total: number } | null>(null);
   const [isCancelling, setIsCancelling] = useState(false);
+  // Shown in the dialog and not only as a toast: after the container is deleted
+  // the message holds the location of the only copy of its documents.
+  const [recreateError, setRecreateError] = useState<string | null>(null);
 
   // Recreate restores into the same container; duplicate writes into the new
   // one. Cancellation addresses a job by the container it writes to, so the
@@ -258,6 +261,7 @@ export function ContainerActionsDialog({
 
   const handleRecreate = async () => {
     setIsProcessing(true);
+    setRecreateError(null);
     setResult(null);
     setExportResult(null);
     setStatusMessage(restoreData ? "Backing up and recreating..." : "Recreating container...");
@@ -278,6 +282,10 @@ export function ContainerActionsDialog({
         toast.warning(
           `Restore cancelled after ${importResult.imported_count} documents — the container was recreated but is only partly restored`,
         );
+      } else if (importResult.failed_count > 0 || importResult.backup_path) {
+        toast.warning(
+          `Container recreated, but only ${importResult.imported_count} documents were restored (${importResult.failed_count} failed)`,
+        );
       } else if (restoreData) {
         toast.success(`Container recreated with ${importResult.imported_count} documents restored`);
       } else {
@@ -286,6 +294,7 @@ export function ContainerActionsDialog({
       onComplete?.();
     } catch (err) {
       setStatusMessage(null);
+      setRecreateError(formatError(err));
       toast.error(`Recreate failed: ${formatError(err)}`);
     } finally {
       setIsProcessing(false);
@@ -346,6 +355,7 @@ export function ContainerActionsDialog({
   const handleClose = () => {
     setAction(null);
     setResult(null);
+    setRecreateError(null);
     setProgress(null);
     setStatusMessage(null);
     setTargetContainerName("");
@@ -485,7 +495,8 @@ export function ContainerActionsDialog({
                 <div>
                   <div className="text-sm font-medium">Restore data</div>
                   <div className="text-xs text-muted-foreground">
-                    Export and re-import all documents
+                    Back up all documents first, then put them back. The backup is kept if any of
+                    them cannot be restored.
                   </div>
                 </div>
               </label>
@@ -504,13 +515,28 @@ export function ContainerActionsDialog({
                 )}
               </div>
             )}
+            {recreateError && (
+              <div
+                role="alert"
+                className="select-text break-words rounded-md bg-destructive/10 p-3 text-sm text-destructive"
+              >
+                {recreateError}
+              </div>
+            )}
             {result && <ImportOutcome result={result} />}
             <DialogFooter>
-              <Button variant="bezel" onClick={() => setAction(null)} disabled={isProcessing}>
+              <Button
+                variant="bezel"
+                onClick={() => {
+                  setAction(null);
+                  setRecreateError(null);
+                }}
+                disabled={isProcessing}
+              >
                 {result ? "Done" : "Back"}
               </Button>
               {isProcessing && cancelJobButton}
-              {!result && (
+              {!result && !recreateError && (
                 <Button variant="destructive" onClick={handleRecreate} disabled={isProcessing}>
                   {isProcessing ? (
                     <>

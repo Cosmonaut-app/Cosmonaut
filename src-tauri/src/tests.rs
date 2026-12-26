@@ -355,6 +355,7 @@ mod integration_tests {
             request_charge: 2500.0,
             duration_ms: 30000,
             aborted: false,
+            backup_path: None,
         };
         assert_eq!(success.imported_count + success.failed_count, 1000);
 
@@ -369,6 +370,7 @@ mod integration_tests {
             request_charge: 2400.0,
             duration_ms: 28000,
             aborted: false,
+            backup_path: None,
         };
         assert_eq!(partial.imported_count + partial.failed_count, 1000);
         assert!(partial.errors.len() <= partial.failed_count);
@@ -381,6 +383,7 @@ mod integration_tests {
             request_charge: 0.0,
             duration_ms: 500,
             aborted: false,
+            backup_path: None,
         };
         assert_eq!(failure.imported_count, 0);
     }

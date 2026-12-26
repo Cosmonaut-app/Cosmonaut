@@ -156,6 +156,8 @@ export interface ImportResult {
   duration_ms: number;
   /** True when the user stopped the job: the counts cover only what was written. */
   aborted?: boolean;
+  /** Set when recreating a container could not put every document back. */
+  backup_path?: string;
 }
 
 /** How a container interprets spatial data: points on the earth, or a flat plane. */

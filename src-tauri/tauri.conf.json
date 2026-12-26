@@ -7,7 +7,7 @@
     "frontendDist": "../dist",
     "devUrl": "http://localhost:1420",
     "beforeDevCommand": "npm run dev",
-    "beforeBuildCommand": "npm run build"
+    "beforeBuildCommand": "npm run build && npm run notices"
   },
   "app": {
     "withGlobalTauri": false,
@@ -49,6 +49,7 @@
     "longDescription": "Cosmonaut is a native Azure Cosmos DB explorer for macOS and Windows: fast query iteration, container maintenance, and connection secrets that never leave the Rust side of the app.",
     "macOS": {
       "minimumSystemVersion": "11.0",
+      "signingIdentity": "-",
       "hardenedRuntime": true,
       "entitlements": "Entitlements.plist",
       "dmg": {

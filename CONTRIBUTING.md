@@ -25,6 +25,7 @@ The pre-push hook ([`.husky/pre-push`](.husky/pre-push)) runs these, and so does
 npm run check
 npm run test:coverage
 npm run build
+npm run notices
 cargo fmt --all --manifest-path src-tauri/Cargo.toml -- --check
 cargo clippy --manifest-path src-tauri/Cargo.toml --locked --all-targets --all-features -- -D warnings
 cargo test --manifest-path src-tauri/Cargo.toml --locked --all-features

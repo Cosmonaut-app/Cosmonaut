@@ -37,6 +37,21 @@ pub enum AppError {
     InvalidInput(String),
 }
 
+impl AppError {
+    /// The same kind of error with `note` added to the end of its message.
+    pub fn with_note(self, note: &str) -> Self {
+        let add = |message: String| format!("{message} {note}");
+        match self {
+            AppError::Connection(m) => AppError::Connection(add(m)),
+            AppError::Cosmos(m) => AppError::Cosmos(add(m)),
+            AppError::Store(m) => AppError::Store(add(m)),
+            AppError::NotFound(m) => AppError::NotFound(add(m)),
+            AppError::Serialization(m) => AppError::Serialization(add(m)),
+            AppError::InvalidInput(m) => AppError::InvalidInput(add(m)),
+        }
+    }
+}
+
 impl Serialize for AppError {
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
     where
